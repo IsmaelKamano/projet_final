@@ -7,10 +7,12 @@ import {
   StyleSheet,
   TouchableOpacity,
   Linking,
+  Dimensions,  // Pour responsive sur tous appareils
+  Platform,    // Pour adaptations plateforme (web/mobile)
 } from 'react-native';
 
 const StartupDetails = ({ route }) => {
-  const { startup } = route.params;
+  const { startup } = route.params || {};  // Ajout d'un fallback si route.params est undefined sur web
 
   if (!startup) {
     return (
@@ -20,70 +22,111 @@ const StartupDetails = ({ route }) => {
     );
   }
 
+  // Responsive : Détection de la taille d'écran pour mobile/tablette/ordinateur
+  const { width } = Dimensions.get('window');
+  const isMobile = width < 600;
+  const isTablet = width >= 600 && width < 1024;
+  const isDesktop = width >= 1024;
+
+  const getDynamicStyles = () => ({
+    containerWidth: isDesktop ? '70%' : isTablet ? '90%' : '100%',
+    fontSizeTitle: isDesktop ? 28 : isTablet ? 24 : 22,
+    padding: isDesktop ? 32 : isTablet ? 24 : 16,
+    imageSize: isDesktop ? 150 : isTablet ? 120 : 100,
+    startupImageHeight: isDesktop ? 400 : isTablet ? 300 : 200,
+    infoFlexDirection: isDesktop ? 'row' : 'column',
+  });
+
+  const dynamicStyles = getDynamicStyles();
+
   const renderImage = (image) => {
     if (!image) return null;
-    if (typeof image === 'number') return image;
-    return { uri: image };
+    if (typeof image === 'string') return { uri: image };  // Simplifié pour web (URI strings)
+    return image;  // Pour require() ou numbers
   };
 
   const handleSiteWeb = () => {
     if (startup.site_web) {
-      Linking.openURL(startup.site_web);
+      Linking.openURL(startup.site_web).catch(err => console.error('Erreur ouverture URL:', err));  // Gestion d'erreur pour web
     }
   };
 
   const handleFichier = () => {
     if (startup.fichier_url) {
-      Linking.openURL(startup.fichier_url);
+      Linking.openURL(startup.fichier_url).catch(err => console.error('Erreur ouverture URL:', err));
     }
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>{startup.nom}</Text>
-
-      {startup.imageProfil && (
-        <Image
-          source={renderImage(startup.imageProfil)}
-          style={styles.profileImage}
-          resizeMode="contain"
-        />
-      )}
+    <ScrollView 
+      contentContainerStyle={[
+        styles.container, 
+        { 
+          padding: dynamicStyles.padding, 
+          width: dynamicStyles.containerWidth, 
+          alignSelf: 'center',
+          backgroundColor: '#f0f2f5',  // Fond pour test visibilité sur web
+        }
+      ]}
+    >
+      <View style={styles.header}>
+        {startup.imageProfil && (
+          <Image
+            source={renderImage(startup.imageProfil)}
+            style={[
+              styles.profileImage,
+              { width: dynamicStyles.imageSize, height: dynamicStyles.imageSize },
+            ]}
+            resizeMode="contain"
+          />
+        )}
+        <View style={styles.headerText}>
+          <Text style={[styles.title, { fontSize: dynamicStyles.fontSizeTitle }]}>{startup.nom}</Text>
+          <Text style={styles.description}>{startup.description}</Text>
+        </View>
+      </View>
 
       {startup.imageStartup && (
         <Image
           source={renderImage(startup.imageStartup)}
-          style={styles.startupImage}
+          style={[
+            styles.startupImage,
+            { height: dynamicStyles.startupImageHeight },
+          ]}
           resizeMode="contain"
         />
       )}
 
-      <View style={styles.infoSection}>
-        <Text style={styles.label}>Date de création :</Text>
-        <Text style={styles.value}>{startup.date_creation}</Text>
+      <View style={[
+        styles.infoSection,
+        { flexDirection: dynamicStyles.infoFlexDirection },
+      ]}>
+        <View style={{ flex: isDesktop ? 1 : null, marginRight: isDesktop ? 20 : 0 }}>
+          <Text style={styles.label}>Date de création :</Text>
+          <Text style={styles.value}>{startup.date_creation}</Text>
 
-        <Text style={styles.label}>Description :</Text>
-        <Text style={styles.value}>{startup.description}</Text>
+          <Text style={styles.label}>Problématique :</Text>
+          <Text style={styles.value}>{startup.problematique}</Text>
+        </View>
 
-        <Text style={styles.label}>Problématique :</Text>
-        <Text style={styles.value}>{startup.problematique}</Text>
+        <View style={{ flex: isDesktop ? 1 : null }}>
+          <Text style={styles.label}>Solution :</Text>
+          <Text style={styles.value}>{startup.solution}</Text>
 
-        <Text style={styles.label}>Solution :</Text>
-        <Text style={styles.value}>{startup.solution}</Text>
+          <Text style={styles.label}>Site web :</Text>
+          <TouchableOpacity onPress={handleSiteWeb}>
+            <Text style={[styles.value, styles.link]}>{startup.site_web}</Text>
+          </TouchableOpacity>
 
-        <Text style={styles.label}>Site web :</Text>
-        <TouchableOpacity onPress={handleSiteWeb}>
-          <Text style={[styles.value, styles.link]}>{startup.site_web}</Text>
-        </TouchableOpacity>
-
-        {startup.fichier_url && (
-          <>
-            <Text style={styles.label}>Document :</Text>
-            <TouchableOpacity onPress={handleFichier}>
-              <Text style={[styles.value, styles.link]}>Voir le document</Text>
-            </TouchableOpacity>
-          </>
-        )}
+          {startup.fichier_url && (
+            <>
+              <Text style={styles.label}>Document :</Text>
+              <TouchableOpacity onPress={handleFichier}>
+                <Text style={[styles.value, styles.link]}>Voir le document</Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
       </View>
     </ScrollView>
   );
@@ -92,9 +135,8 @@ const StartupDetails = ({ route }) => {
 export default StartupDetails;
 
 const styles = StyleSheet.create({
+  // Styles simplifiés sans :hover pour éviter bugs web
   container: {
-    padding: 16,
-    backgroundColor: '#fff',
     paddingBottom: 30,
   },
   center: {
@@ -106,38 +148,57 @@ const styles = StyleSheet.create({
     color: 'red',
     fontSize: 16,
   },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    padding: 16,
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e4e6eb',
+  },
+  headerText: {
+    flex: 1,
+    marginLeft: 16,
+  },
   title: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    marginBottom: 15,
-    textAlign: 'center',
+    fontWeight: '600',
+    color: '#181818',
+    marginBottom: 4,
+  },
+  description: {
+    fontSize: 16,
+    color: '#666',
   },
   profileImage: {
-    width: 100,
-    height: 100,
     borderRadius: 50,
-    marginBottom: 15,
-    alignSelf: 'center',
   },
   startupImage: {
     width: '100%',
-    height: 200,
     borderRadius: 10,
-    marginBottom: 15,
+    marginBottom: 20,
   },
   infoSection: {
     marginBottom: 20,
+    padding: 16,
+    backgroundColor: '#fff',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#e4e6eb',
   },
   label: {
-    fontWeight: 'bold',
+    fontWeight: '600',
     marginTop: 10,
+    color: '#333',
   },
   value: {
     fontSize: 15,
     marginTop: 4,
+    color: '#666',
   },
   link: {
-    color: '#3498db',
+    color: '#0077B5',
     textDecorationLine: 'underline',
   },
 });

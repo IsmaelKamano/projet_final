@@ -1,8 +1,41 @@
 import React from 'react';
-import { View, Text, Image, ScrollView, StyleSheet, Linking, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  Image,
+  ScrollView,
+  StyleSheet,
+  TouchableOpacity,
+  Linking,
+  Dimensions,  // Pour responsive
+  Platform,    // Pour web vs mobile
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';  // Utilisation d'Ionicons pour cohérence LinkedIn-like
+
+const isImage = (url) => {
+  if (!url) return false;
+  return /\.(jpg|jpeg|png|gif|bmp|webp)$/i.test(url) ||
+    url.includes('unsplash.com') ||
+    url.includes('images.');
+};
+
+const isPDF = (url) => {
+  if (!url) return false;
+  return /\.pdf$/i.test(url) || url.toLowerCase().includes('.pdf');
+};
 
 const OffreEmploiDetail = ({ route }) => {
   const { offre } = route.params;
+
+  // Détection de la taille d'écran pour responsive
+  const { width } = Dimensions.get('window');
+  const isTablet = width >= 600 && width < 1024;
+  const isDesktop = width >= 1024;
+  const fontSizeTitle = isDesktop ? 24 : isTablet ? 22 : 20;  // Polices ajustées pour titres
+  const fontSizeLabel = isDesktop ? 18 : 16;  // Polices pour labels
+  const fontSizeValue = isDesktop ? 16 : 14;  // Polices pour valeurs
+  const paddingHorizontal = isDesktop ? 40 : isTablet ? 20 : 15;  // Paddings plus larges
+  const cardWidth = isDesktop ? '70%' : isTablet ? '90%' : '100%';  // Carte plus large sur desktop/tablette
 
   if (!offre) {
     return (
@@ -13,59 +46,147 @@ const OffreEmploiDetail = ({ route }) => {
   }
 
   const handleApplyPress = () => {
-    // Ouvre le client mail avec l'adresse contact
     if (offre.contact) {
       Linking.openURL(`mailto:${offre.contact}`);
     }
   };
 
+  const renderLogo = () => {
+    const logoSource = offre.entreprise?.logo_url;
+    if (!logoSource) return null;
+
+    // Si logo local (number), sinon url
+    return (
+      <Image
+        source={typeof logoSource === 'number' ? logoSource : { uri: logoSource }}
+        style={styles.logo}
+        resizeMode="contain"
+      />
+    );
+  };
+
+  // Style pour le bouton "Postuler" avec hover sur web
+  const applyButtonStyle = [
+    styles.applyButton,
+    {
+      alignSelf: Platform.OS === 'web' && isDesktop ? 'center' : 'stretch',
+      width: Platform.OS === 'web' && isDesktop ? '50%' : '100%',
+    },
+    Platform.OS === 'web' ? {
+      transition: 'all 0.2s',
+      ':hover': {
+        backgroundColor: '#005582',  // Bleu plus foncé sur hover
+        transform: 'scale(1.02)',
+      },
+    } : {},
+  ];
+
+  // Style pour le conteneur PDF avec hover sur web
+  const pdfContainerStyle = [
+    styles.pdfContainer,
+    Platform.OS === 'web' ? {
+      transition: 'all 0.2s',
+      ':hover': {
+        backgroundColor: '#e0e0e0',  // Gris clair sur hover
+        transform: 'scale(1.02)',
+      },
+    } : {},
+  ];
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.header}>
-        <Image source={offre.entreprise.logo_url} style={styles.logo} resizeMode="contain" />
-        <View style={styles.headerText}>
-          <Text style={styles.companyName}>{offre.entreprise.nom_entreprise}</Text>
-          <Text style={styles.location}>{offre.entreprise.secteur_geographique}</Text>
-          <Text style={styles.poste}>{offre.poste}</Text>
+    <ScrollView contentContainerStyle={[styles.container, { paddingHorizontal }]}>
+      <View style={[styles.card, { width: cardWidth, alignSelf: 'center' }]}>
+        <View style={[styles.header, { flexDirection: Platform.OS === 'web' && isDesktop ? 'column' : 'row', alignItems: 'center' }]}>
+          {renderLogo()}
+          <View style={[styles.headerText, { alignItems: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start', marginLeft: Platform.OS === 'web' && isDesktop ? 0 : 15, marginTop: Platform.OS === 'web' && isDesktop ? 10 : 0 }]}>
+            <Text style={[styles.companyName, { fontSize: fontSizeTitle, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{offre.entreprise?.nom_entreprise}</Text>
+            <Text style={[styles.location, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{offre.entreprise?.secteur_geographique}</Text>
+            <Text style={[styles.poste, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{offre.poste}</Text>
+          </View>
         </View>
+
+        <View style={[styles.imageContainer, { alignItems: 'center' }]}>
+          {offre.fichier_url && isImage(offre.fichier_url) ? (
+            <Image
+              source={typeof offre.fichier_url === 'number' ? offre.fichier_url : { uri: offre.fichier_url }}
+              style={[styles.image, { alignSelf: 'center' }]}
+              resizeMode="cover"
+            />
+          ) : offre.fichier_url && isPDF(offre.fichier_url) ? (
+            <TouchableOpacity 
+              style={pdfContainerStyle} 
+              onPress={() => Linking.openURL(offre.fichier_url)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="document-outline" size={60} color="#d32f2f" />
+              <Text style={{ marginTop: 10, fontSize: fontSizeValue, color: '#d32f2f', fontWeight: 'bold', textDecorationLine: 'underline' }}>
+                Ouvrir le fichier PDF
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
+        <View style={styles.details}>
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="briefcase-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Type d'offre :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{offre.type_offre}</Text>
+
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="document-text-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Description :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{offre.description}</Text>
+
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="star-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Compétences requises :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{offre.competences}</Text>
+
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="calendar-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Date de début :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{offre.date_debut}</Text>
+
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="time-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Date limite :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{offre.date_limite}</Text>
+
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="pricetag-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Tags :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{offre.tags}</Text>
+
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="mail-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Contact :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{offre.contact}</Text>
+        </View>
+
+        <TouchableOpacity 
+          style={applyButtonStyle} 
+          onPress={handleApplyPress}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="send-outline" size={20} color="white" style={{ marginRight: 8 }} />
+          <Text style={styles.applyButtonText}>Postuler</Text>
+        </TouchableOpacity>
       </View>
-
-      <Image source={offre.fichier_url} style={styles.image} resizeMode="cover" />
-
-      <View style={styles.details}>
-        <Text style={styles.label}>Type d'offre :</Text>
-        <Text style={styles.value}>{offre.type_offre}</Text>
-
-        <Text style={styles.label}>Description :</Text>
-        <Text style={styles.value}>{offre.description}</Text>
-
-        <Text style={styles.label}>Compétences requises :</Text>
-        <Text style={styles.value}>{offre.competences}</Text>
-
-        <Text style={styles.label}>Date de début :</Text>
-        <Text style={styles.value}>{offre.date_debut}</Text>
-
-        <Text style={styles.label}>Date limite :</Text>
-        <Text style={styles.value}>{offre.date_limite}</Text>
-
-        <Text style={styles.label}>Tags :</Text>
-        <Text style={styles.value}>{offre.tags}</Text>
-
-        <Text style={styles.label}>Contact :</Text>
-        <Text style={styles.value}>{offre.contact}</Text>
-      </View>
-
-      <TouchableOpacity style={styles.applyButton} onPress={handleApplyPress}>
-        <Text style={styles.applyButtonText}>Postuler</Text>
-      </TouchableOpacity>
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    padding: 15,
-    backgroundColor: '#fff',
+    paddingVertical: 15,
+    backgroundColor: '#f4f4f4',  // Fond gris clair LinkedIn-like
   },
   center: {
     flex: 1,
@@ -76,9 +197,17 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: 'red',
   },
+  card: {
+    backgroundColor: 'white',
+    borderRadius: 8,
+    padding: 16,
+    elevation: 3,  // Ombre sur Android
+    shadowColor: '#000',  // Ombre sur iOS
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
   header: {
-    flexDirection: 'row',
-    alignItems: 'center',
     marginBottom: 15,
   },
   logo: {
@@ -87,20 +216,22 @@ const styles = StyleSheet.create({
     borderRadius: 30,
   },
   headerText: {
-    marginLeft: 15,
     flex: 1,
   },
   companyName: {
-    fontSize: 20,
     fontWeight: 'bold',
+    color: '#0077B5',  // Bleu LinkedIn
   },
   location: {
     color: 'gray',
     marginVertical: 3,
   },
   poste: {
-    fontSize: 16,
     fontStyle: 'italic',
+    color: '#333',
+  },
+  imageContainer: {
+    marginBottom: 15,
   },
   image: {
     width: '100%',
@@ -108,22 +239,44 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     marginBottom: 15,
   },
+  pdfContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 20,
+    borderWidth: 1,
+    borderColor: '#ccc',
+    borderRadius: 10,
+    marginBottom: 15,
+    backgroundColor: '#f9f9f9',
+  },
   details: {
     marginBottom: 20,
   },
-  label: {
-    fontWeight: 'bold',
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginTop: 10,
   },
+  detailIcon: {
+    marginRight: 8,
+  },
+  label: {
+    fontWeight: 'bold',
+    color: '#0077B5',  // Bleu LinkedIn pour labels
+  },
   value: {
-    fontSize: 16,
     marginTop: 3,
+    color: '#333',
+    lineHeight: 22,
   },
   applyButton: {
-    backgroundColor: '#6200ee',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0077B5',  // Bleu LinkedIn pour le bouton
     paddingVertical: 12,
     borderRadius: 8,
-    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 20,
   },
   applyButtonText: {
     color: '#fff',

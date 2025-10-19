@@ -7,8 +7,10 @@ import {
   Image,
   TouchableOpacity,
   Linking,
+  Dimensions,  // Pour responsive
+  Platform,    // Pour web vs mobile
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';  // Utilisation d'Ionicons pour cohérence LinkedIn-like
 
 const isImage = (url) => {
   if (!url) return false;
@@ -16,8 +18,23 @@ const isImage = (url) => {
     (typeof url === 'string' && (url.includes('unsplash.com') || url.includes('images.')));
 };
 
+const isPDF = (url) => {
+  if (!url) return false;
+  return /\.pdf$/i.test(url) || url.toLowerCase().includes('.pdf');
+};
+
 const FormationDetails = ({ route }) => {
   const { formation } = route.params;
+
+  // Détection de la taille d'écran pour responsive
+  const { width } = Dimensions.get('window');
+  const isTablet = width >= 600 && width < 1024;
+  const isDesktop = width >= 1024;
+  const fontSizeTitle = isDesktop ? 24 : isTablet ? 22 : 20;  // Polices ajustées pour titres
+  const fontSizeLabel = isDesktop ? 18 : 16;  // Polices pour labels
+  const fontSizeValue = isDesktop ? 16 : 14;  // Polices pour valeurs
+  const paddingHorizontal = isDesktop ? 40 : isTablet ? 20 : 15;  // Paddings plus larges
+  const cardWidth = isDesktop ? '70%' : isTablet ? '90%' : '100%';  // Carte plus large sur desktop/tablette
 
   if (!formation) {
     return (
@@ -47,86 +64,149 @@ const FormationDetails = ({ route }) => {
     );
   };
 
+  // Style pour le bouton "S'inscrire" avec hover sur web
+  const buttonStyle = [
+    styles.button,
+    {
+      alignSelf: Platform.OS === 'web' && isDesktop ? 'center' : 'stretch',
+      width: Platform.OS === 'web' && isDesktop ? '50%' : '100%',
+    },
+    Platform.OS === 'web' ? {
+      transition: 'all 0.2s',
+      ':hover': {
+        backgroundColor: '#005582',  // Bleu plus foncé sur hover
+        transform: 'scale(1.02)',
+      },
+    } : {},
+  ];
+
+  // Style pour le conteneur PDF avec hover sur web
+  const pdfContainerStyle = [
+    styles.pdfPlaceholder,
+    Platform.OS === 'web' ? {
+      transition: 'all 0.2s',
+      ':hover': {
+        backgroundColor: '#e0e0e0',  // Gris clair sur hover
+        transform: 'scale(1.02)',
+      },
+    } : {},
+  ];
+
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.title}>{formation.titre}</Text>
+    <ScrollView contentContainerStyle={[styles.container, { paddingHorizontal }]}>
+      <View style={[styles.card, { width: cardWidth, alignSelf: 'center' }]}>
+        <Text style={[styles.title, { fontSize: fontSizeTitle, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{formation.titre}</Text>
 
-      <View style={styles.entrepriseSection}>
-        {renderLogo()}
-        <View style={styles.entrepriseInfo}>
-          <Text style={styles.entrepriseName}>{formation.entreprise?.nom_entreprise}</Text>
-          <Text style={styles.secteur}>{formation.entreprise?.secteur_geographique_nom}</Text>
+        <View style={[styles.entrepriseSection, { flexDirection: Platform.OS === 'web' && isDesktop ? 'column' : 'row', alignItems: 'center' }]}>
+          {renderLogo()}
+          <View style={[styles.entrepriseInfo, { alignItems: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start', marginLeft: Platform.OS === 'web' && isDesktop ? 0 : 12, marginTop: Platform.OS === 'web' && isDesktop ? 10 : 0 }]}>
+            <Text style={[styles.entrepriseName, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{formation.entreprise?.nom_entreprise}</Text>
+            <Text style={[styles.secteur, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{formation.entreprise?.secteur_geographique_nom}</Text>
+          </View>
         </View>
-      </View>
 
-      <View style={styles.flyerContainer}>
-        {formation.fichier && isImage(formation.fichier) ? (
-          <Image
-            source={typeof formation.fichier === 'number' ? formation.fichier : { uri: formation.fichier }}
-            style={styles.flyer}
-            resizeMode="cover"
-          />
-        ) : formation.fichier ? (
-          <View style={styles.pdfPlaceholder}>
-            <MaterialIcons name="picture-as-pdf" size={60} color="#e74c3c" />
-            <TouchableOpacity onPress={() => Linking.openURL(formation.fichier)}>
-              <Text style={{ marginTop: 8, color: '#e74c3c', textDecorationLine: 'underline' }}>
+        <View style={[styles.flyerContainer, { alignItems: 'center' }]}>
+          {formation.fichier && isImage(formation.fichier) ? (
+            <Image
+              source={typeof formation.fichier === 'number' ? formation.fichier : { uri: formation.fichier }}
+              style={[styles.flyer, { alignSelf: 'center' }]}
+              resizeMode="cover"
+            />
+          ) : formation.fichier && isPDF(formation.fichier) ? (
+            <TouchableOpacity 
+              style={pdfContainerStyle} 
+              onPress={() => Linking.openURL(formation.fichier)}
+              activeOpacity={0.8}
+            >
+              <Ionicons name="document-outline" size={60} color="#e74c3c" />
+              <Text style={{ marginTop: 8, color: '#e74c3c', textDecorationLine: 'underline', fontSize: fontSizeValue }}>
                 Ouvrir le fichier PDF
               </Text>
             </TouchableOpacity>
+          ) : null}
+        </View>
+
+        <View style={styles.details}>
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="document-text-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Description :</Text>
           </View>
-        ) : null}
-      </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{formation.description}</Text>
 
-      <View style={styles.details}>
-        <Text style={styles.label}>Description :</Text>
-        <Text style={styles.value}>{formation.description}</Text>
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="location-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Localisation :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{formation.localisation}</Text>
 
-        <Text style={styles.label}>Localisation :</Text>
-        <Text style={styles.value}>{formation.localisation}</Text>
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="calendar-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Date de début :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{formation.date_debut}</Text>
 
-        <Text style={styles.label}>Date de début :</Text>
-        <Text style={styles.value}>{formation.date_debut}</Text>
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="calendar-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Date de fin :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{formation.date_fin}</Text>
 
-        <Text style={styles.label}>Date de fin :</Text>
-        <Text style={styles.value}>{formation.date_fin}</Text>
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="school-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Pré-requis :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{formation.prerequis}</Text>
 
-        <Text style={styles.label}>Pré-requis :</Text>
-        <Text style={styles.value}>{formation.prerequis}</Text>
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="mail-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Contact :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{formation.email_contact}</Text>
 
-        <Text style={styles.label}>Contact :</Text>
-        <Text style={styles.value}>{formation.email_contact}</Text>
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="business-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Domaine d’intervention :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{formation.entreprise?.domaine_intervention}</Text>
 
-        <Text style={styles.label}>Domaine d’intervention :</Text>
-        <Text style={styles.value}>{formation.entreprise?.domaine_intervention}</Text>
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="briefcase-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Type d'entreprise :</Text>
+          </View>
+          <Text style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>{formation.entreprise?.type_entreprise_nom}</Text>
 
-        <Text style={styles.label}>Type d'entreprise :</Text>
-        <Text style={styles.value}>{formation.entreprise?.type_entreprise_nom}</Text>
+          <View style={[styles.detailRow, { justifyContent: Platform.OS === 'web' && isDesktop ? 'center' : 'flex-start' }]}>
+            <Ionicons name="globe-outline" size={20} color="#0077B5" style={styles.detailIcon} />
+            <Text style={[styles.label, { fontSize: fontSizeLabel, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left' }]}>Site web :</Text>
+          </View>
+          <Text
+            style={[styles.value, { fontSize: fontSizeValue, textAlign: Platform.OS === 'web' && isDesktop ? 'center' : 'left', color: '#3498db' }]}
+            onPress={() => {
+              const url = formation.entreprise?.site_web;
+              if (url) Linking.openURL(url);
+            }}
+          >
+            {formation.entreprise?.site_web}
+          </Text>
+        </View>
 
-        <Text style={styles.label}>Site web :</Text>
-        <Text
-          style={[styles.value, { color: '#3498db' }]}
-          onPress={() => {
-            const url = formation.entreprise?.site_web;
-            if (url) Linking.openURL(url);
-          }}
+        <TouchableOpacity 
+          style={buttonStyle} 
+          onPress={handleInscription}
+          activeOpacity={0.8}
         >
-          {formation.entreprise?.site_web}
-        </Text>
+          <Ionicons name="send-outline" size={20} color="white" style={{ marginRight: 8 }} />
+          <Text style={styles.buttonText}>S'inscrire</Text>
+        </TouchableOpacity>
       </View>
-
-      <TouchableOpacity style={styles.button} onPress={handleInscription}>
-        <Text style={styles.buttonText}>S'inscrire</Text>
-      </TouchableOpacity>
     </ScrollView>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
-    padding: 16,
-    paddingBottom: 30,
-    backgroundColor: '#fff',
+    paddingVertical: 15,
+    backgroundColor: '#f4f4f4',  // Fond gris clair LinkedIn-like
   },
   center: {
     flex: 1,
@@ -137,14 +217,22 @@ const styles = StyleSheet.create({
     color: 'red',
     fontSize: 16,
   },
+  card: {
+    backgroundColor: 'white',
+    borderRadius: 8,
+    padding: 16,
+    elevation: 3,  // Ombre sur Android
+    shadowColor: '#000',  // Ombre sur iOS
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
   title: {
-    fontSize: 22,
     fontWeight: 'bold',
     marginBottom: 10,
+    color: '#0077B5',  // Bleu LinkedIn
   },
   entrepriseSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
     marginBottom: 15,
   },
   logo: {
@@ -153,19 +241,17 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   entrepriseInfo: {
-    marginLeft: 12,
     flexShrink: 1,
   },
   entrepriseName: {
     fontWeight: 'bold',
-    fontSize: 16,
+    color: '#0077B5',  // Bleu LinkedIn
   },
   secteur: {
     color: '#888',
   },
   flyerContainer: {
     marginBottom: 20,
-    alignItems: 'center',
   },
   flyer: {
     width: '100%',
@@ -184,20 +270,30 @@ const styles = StyleSheet.create({
   details: {
     marginBottom: 30,
   },
-  label: {
-    fontWeight: 'bold',
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     marginTop: 12,
     marginBottom: 2,
   },
+  detailIcon: {
+    marginRight: 8,
+  },
+  label: {
+    fontWeight: 'bold',
+    color: '#0077B5',  // Bleu LinkedIn pour labels
+  },
   value: {
-    fontSize: 15,
     color: '#333',
+    lineHeight: 22,
   },
   button: {
-    backgroundColor: '#2ecc71',
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#0077B5',  // Bleu LinkedIn pour le bouton
     paddingVertical: 12,
     borderRadius: 8,
-    alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 10,
   },
   buttonText: {
